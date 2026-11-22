@@ -1,0 +1,13 @@
+# The update path for the pinned images (VERSIONS.md): Dependabot opens a PR for each newer pinned tag, so the pins
+# stay pinned but never go stale silently. Plex first, because it is reachable from the internet (gh-147); remove the
+# allow list to cover every image.
+version: 2
+updates:
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    allow:
+      - dependency-name: "linuxserver/plex"
+    labels:
+      - "dependencies"

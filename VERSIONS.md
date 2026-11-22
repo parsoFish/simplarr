@@ -3,7 +3,7 @@
 All Docker images in this project are pinned to specific stable release tags.
 This document records the pinned version, release date, and upstream changelog URL for each service.
 
-> **Last updated:** 2026-09-13
+> **Last updated:** 2026-11-22 (Plex); updates now come as Dependabot PRs (`.github/dependabot.yml`)
 
 ---
 
@@ -11,7 +11,7 @@ This document records the pinned version, release date, and upstream changelog U
 
 | Service | Image | Tag | Release Date | Upstream Changelog |
 |---------|-------|-----|-------------|-------------------|
-| Plex Media Server | `linuxserver/plex` | `1.43.4.10903-e5521bd8c-ls324` | 2026-09-10 | [GitHub Releases](https://github.com/linuxserver/docker-plex/releases) / [Plex Release Notes](https://www.plex.tv/media-server-downloads/plex-media-server/release-notes/) |
+| Plex Media Server | `linuxserver/plex` | `1.43.5.11079-b3b13e506-ls333` | 2026-11-16 | [GitHub Releases](https://github.com/linuxserver/docker-plex/releases) / [Plex Release Notes](https://www.plex.tv/media-server-downloads/plex-media-server/release-notes/) |
 | Radarr | `linuxserver/radarr` | `6.3.0.10514-ls315` | 2026-09-06 | [GitHub Releases](https://github.com/linuxserver/docker-radarr/releases) / [Radarr Releases](https://github.com/Radarr/Radarr/releases) |
 | Sonarr | `linuxserver/sonarr` | `4.0.19.2979-ls324` | 2026-09-12 | [GitHub Releases](https://github.com/linuxserver/docker-sonarr/releases) / [Sonarr Releases](https://github.com/Sonarr/Sonarr/releases) |
 | Prowlarr | `linuxserver/prowlarr` | `2.5.2.5491-ls159` | 2026-09-09 | [GitHub Releases](https://github.com/linuxserver/docker-prowlarr/releases) / [Prowlarr Releases](https://github.com/Prowlarr/Prowlarr/releases) |
