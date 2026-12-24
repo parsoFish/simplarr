@@ -5,25 +5,23 @@
 **Simplarr** automates Plex media server setup using Docker Compose. PowerShell and Bash scripts configure services via REST APIs: Plex, Radarr, Sonarr, Prowlarr, qBittorrent, Overseerr.
 
 - **Type**: Docker Compose automation (PowerShell, Bash, YAML)
-- **Key Scripts**: `setup.ps1/sh` (interactive config), `configure.ps1/sh` (API automation), `test.ps1` (integration tests)
+- **Key Scripts**: `setup.ps1/sh` (interactive config), `configure.ps1/sh` (API automation), `dev-testing/test.ps1` and `dev-testing/test.sh` (integration tests)
 - **Deployment**: Unified (one machine) or Split (NAS + Pi/Server)
 
-## Critical Patterns (MUST FOLLOW)
+## Critical Patterns
 
-### 1. API Key Retrieval - MOST IMPORTANT
+### 1. API Key Retrieval
 
-**ALWAYS read API keys from service config files (XML/JSON), NEVER from environment variables.**
-
-Services generate API keys on first run and store them locally. Configure scripts MUST:
-1. Wait for config file to exist (max 30 attempts, 2-second intervals)
+Read API keys from the service config files (XML/JSON), not from environment variables: services generate their keys on first run and store them locally, so the file is the only source of truth. Configure scripts:
+1. Check once for the config file. If it is missing, wait for the services to be healthy (`Wait-ForService` / `wait_for_service`), then ask the user for the keys
 2. Read API key from file (XML: `<ApiKey>`, JSON: `"apiKey"`)
-3. Return `$null` if file not found (graceful failure)
+3. If the key can't be read, log a clear error and return `$null` (`configure.ps1`) or status 1 (`configure.sh`)
 
 **Config file locations:**
 - Radarr/Sonarr/Prowlarr: `$DOCKER_CONFIG/<service>/config.xml` → `<ApiKey>value</ApiKey>`
 - Overseerr: `$DOCKER_CONFIG/overseerr/settings.json` → `"main": {"apiKey": "value"}`
 
-### 2. Service Configuration Order - MANDATORY
+### 2. Service Configuration Order
 
 Execute in this exact order (dependencies):
 1. **Radarr** → Configure download client + root folder
@@ -31,7 +29,7 @@ Execute in this exact order (dependencies):
 3. **Prowlarr** → Add indexers, THEN sync to Radarr/Sonarr (needs their API keys)
 4. **Overseerr** → Check initialization, get API key, configure services
 
-**NEVER configure Prowlarr before Radarr/Sonarr are ready.**
+Configure Prowlarr only after Radarr and Sonarr are ready, because it needs their API keys.
 
 ### 3. OAuth Cannot Be Automated
 
@@ -48,15 +46,15 @@ Execute in this exact order (dependencies):
 
 ### 4. Always Wait for Services
 
-Before configuration, wait for service health check (max 30 attempts, 2-second intervals):
+Before configuration, wait for each service's health check (`Wait-ForService` / `wait_for_service`: max 30 attempts, 2-second intervals by default). Each service has its own endpoint (Radarr and Sonarr `/api/v3/system/status`, Prowlarr `/api/v1/system/status`, Overseerr `/api/v1/status`, qBittorrent `/`), and HTTP 200, 401 or 302 all count as up (401 means running but not yet keyed):
 ```powershell
-$response = Invoke-WebRequest -Uri "$ServiceUrl/api/status" -TimeoutSec 5
-if ($response.StatusCode -eq 200) { # Service ready }
+$response = Invoke-WebRequest -Uri "$Url$Endpoint" -Method Get -UseBasicParsing -TimeoutSec 5
+if ($response.StatusCode -in @(200, 401, 302)) { # Service ready }
 ```
 
 ### 5. Authentication Headers Required
 
-**ALWAYS include X-Api-Key header** in API requests:
+Include the `X-Api-Key` header in every API request:
 ```powershell
 # CORRECT
 Invoke-RestMethod -Uri "$RadarrUrl/api/v3/indexer" -Headers @{
@@ -67,11 +65,12 @@ Invoke-RestMethod -Uri "$RadarrUrl/api/v3/indexer" -Headers @{
 
 ### 6. Test Design - Handle Uninitialized Services
 
-Tests MUST check initialization before running:
+Tests check initialization before running:
 ```powershell
 $serviceInitialized = $false
 try {
-    $status = Invoke-RestMethod -Uri "$ServiceUrl/api/status" -TimeoutSec 10
+    # Overseerr: `initialized` is on the public settings endpoint, not /api/v1/status
+    $status = Invoke-RestMethod -Uri "$OverseerrUrl/api/v1/settings/public" -TimeoutSec 10
     $serviceInitialized = $status.initialized -eq $true
 } catch { $serviceInitialized = $false }
 
@@ -111,6 +110,9 @@ docker compose -f docker-compose-unified.yml up -d
 .\dev-testing\test.ps1            # Full integration tests (15 min)
 .\dev-testing\test.ps1 -Cleanup   # With test cleanup
 ```
+```bash
+./dev-testing/test.sh             # Bash suite, phases 1-10 (takes no flags; container phases skip without docker)
+```
 
 ## Common Issues
 
@@ -122,48 +124,32 @@ docker compose -f docker-compose-unified.yml up -d
 ## Development Rules
 
 ### PowerShell/Bash Parity
-Both `configure.ps1` and `configure.sh` MUST maintain feature parity:
+Keep `configure.ps1` and `configure.sh` at feature parity:
 - Identical function signatures and behavior
 - Same error messages and user feedback
 - Test both scripts after any change
 
 ### Code Style
-**PowerShell:** PascalCase functions (`Get-RadarrApiKey`), explicit error handling
-**Bash:** snake_case functions (`get_radarr_api_key`), always quote variables
+**PowerShell:** PascalCase functions (`Get-ArrApiKey`), explicit error handling
+**Bash:** snake_case functions (`get_arr_api_key`), always quote variables
 
 ### Adding New Service Integration
 1. Research: API key location, OAuth requirements?
-2. Create `Get-ServiceApiKey` function (read from config file)
+2. Read its API key from its config file: reuse `Get-ArrApiKey` / `get_arr_api_key` for an *arr service, or add a pair like `Get-OverseerrApiKey` / `get_overseerr_api_key`
 3. Add configuration functions with API key parameters
 4. Update main execution flow (wait → get key → configure)
 5. Write tests (handle uninitialized state)
 6. Update both PS1 and SH scripts
-7. Document manual steps in README
-
-## Common Pitfalls
-
-### Don't
-- Assume services have API keys before first run
-- Try to automate OAuth flows (impossible)
-- Make API calls without X-Api-Key header
-- Configure services before they're ready
-- Claim features are "fully automated" if they require manual steps
-- Update only one script (breaks parity)
-
-### Do
-- Read API keys from service config files
-- Wait for service health checks before configuration
-- Handle uninitialized services gracefully (skip with warning)
-- Provide clear, actionable error messages
-- Document manual steps transparently
-- Maintain PowerShell/Bash parity
+7. Document manual steps in `readme.md`
 
 ## Directory Structure
 
 ```
-configure.ps1/sh     # API automation (CRITICAL - service wiring)
+configure.ps1/sh     # API automation (service wiring)
 setup.ps1/sh         # Interactive .env setup
-dev-testing/test.ps1 # Integration tests
+preflight.ps1/sh     # Pre-setup checks
+dev-testing/test.ps1 # Integration tests (PowerShell)
+dev-testing/test.sh  # Integration tests (Bash)
 docker-compose-*.yml # Service definitions (unified/nas/pi)
 nginx/*.conf         # Reverse proxy configs
 templates/           # Pre-configured service templates
@@ -176,7 +162,7 @@ templates/           # Pre-configured service templates
 4. Wait for service health checks before API calls
 5. Test with uninitialized services (graceful skip)
 6. Maintain PowerShell/Bash parity
-7. Document manual steps honestly
+7. Document manual steps honestly: never call a feature "fully automated" if it needs a manual step
 
 ## Commits and Branches
 

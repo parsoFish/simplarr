@@ -133,8 +133,8 @@ Both `configure.ps1` and `configure.sh` MUST maintain feature parity:
 - Test both scripts after any change
 
 ### Code Style
-**PowerShell:** PascalCase functions (`Get-RadarrApiKey`), explicit error handling  
-**Bash:** snake_case functions (`get_radarr_api_key`), always quote variables
+**PowerShell:** PascalCase functions (`Get-ArrApiKey`), explicit error handling  
+**Bash:** snake_case functions (`get_arr_api_key`), always quote variables
 
 ### Error Messages
 ```powershell
@@ -148,7 +148,7 @@ Write-Warning "Configuration failed"
 
 ### Adding New Service Integration
 1. Research: API key location, OAuth requirements?
-2. Create `Get-ServiceApiKey` function (read from config file)
+2. Read its API key from its config file: reuse `Get-ArrApiKey` / `get_arr_api_key` for an *arr service, or add a pair like `Get-OverseerrApiKey` / `get_overseerr_api_key`
 3. Add configuration functions with API key parameters
 4. Update main execution flow (wait → get key → configure)
 5. Write tests (handle uninitialized state)
