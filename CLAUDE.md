@@ -13,9 +13,9 @@
 ### 1. API Key Retrieval
 
 Read API keys from the service config files (XML/JSON), not from environment variables: services generate their keys on first run and store them locally, so the file is the only source of truth. Configure scripts:
-1. Wait for config file to exist (max 30 attempts, 2-second intervals)
+1. Check once for the config file. If it is missing, wait for the services to be healthy (`Wait-ForService` / `wait_for_service`), then ask the user for the keys
 2. Read API key from file (XML: `<ApiKey>`, JSON: `"apiKey"`)
-3. Return `$null` if file not found (graceful failure)
+3. If the key can't be read, log a clear error and return `$null` (`configure.ps1`) or status 1 (`configure.sh`)
 
 **Config file locations:**
 - Radarr/Sonarr/Prowlarr: `$DOCKER_CONFIG/<service>/config.xml` → `<ApiKey>value</ApiKey>`
@@ -69,7 +69,8 @@ Tests check initialization before running:
 ```powershell
 $serviceInitialized = $false
 try {
-    $status = Invoke-RestMethod -Uri "$ServiceUrl/api/status" -TimeoutSec 10
+    # Overseerr: `initialized` is on the public settings endpoint, not /api/v1/status
+    $status = Invoke-RestMethod -Uri "$OverseerrUrl/api/v1/settings/public" -TimeoutSec 10
     $serviceInitialized = $status.initialized -eq $true
 } catch { $serviceInitialized = $false }
 
@@ -164,6 +165,8 @@ templates/           # Pre-configured service templates
 7. Document manual steps honestly: never call a feature "fully automated" if it needs a manual step
 
 ## Commits and Branches
+
+From the landing zone's standards; the sections above stay as they are.
 
 - **Commit style:** conventional commits, `<type>: <description>` with feat, fix, refactor, docs, test, chore, perf or ci (the history already follows it). Say what changed in plain words.
 - **Branches:** commit on a working branch and open a pull request; never commit on or push `main`. `main` moves only by a merged pull request, with CI green.
